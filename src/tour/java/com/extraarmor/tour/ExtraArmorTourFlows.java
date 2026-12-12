@@ -40,6 +40,9 @@ final class ExtraArmorTourFlows {
                 case "survival_place" -> survivalPlace(mc, within);
                 case "stratagem_keys" -> stratagemKeys(mc, within);
                 case "elytra_glide", "elytra_glide_back" -> elytraGlide(mc, within);
+                case "button_inventory", "button_open", "button_place", "button_back" -> buttonFlow(mc, name, within);
+                case "button_creative" -> buttonCreative(mc, within);
+                case "update_check" -> updateScreen(mc, within);
                 case "ten_sets_screen" -> {
                     if (!ExtraArmorTour.SHOWCASE) nextPage(mc, within);
                 }
@@ -132,6 +135,72 @@ final class ExtraArmorTourFlows {
         boolean ok = before == 0 && after.page() == 1 && after.first() == after.perPage();
         LOGGER.info("TOUR CHECK {} client: clicking > shows page 2 (sets {}..{}) (got page {} -> {})", ok ? "PASS" : "FAIL",
                 after.first() + 1, after.first() + after.count(), before + 1, after.page() + 1);
+    }
+
+    /** Clicks the Extra Armor button at its spot in the player preview, like a player would. */
+    private static void clickToggle(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen, boolean creative) {
+        screen.mouseClicked(screen.getGuiLeft() + (creative ? 80 : 33), screen.getGuiTop() + (creative ? 43 : 71), 0);
+    }
+
+    private static void buttonFlow(Minecraft mc, String name, int within) {
+        if (within >= 15 && step == 0) {
+            step = name.equals("button_back") ? 2 : 1; // button_back: the server already opened the Extra Armor menu
+            LOGGER.info("TOUR CHECK {} client: button mode, vanilla menu keeps 46 slots (got {}, synced button mode {})",
+                    mc.player.inventoryMenu.slots.size() == 46 && com.extraarmor.ExtraArmor.clientButtonMode ? "PASS" : "FAIL",
+                    mc.player.inventoryMenu.slots.size(), com.extraarmor.ExtraArmor.clientButtonMode);
+            if (!name.equals("button_back")) mc.setScreen(new InventoryScreen(mc.player));
+        }
+        if (name.equals("button_inventory")) return; // screenshot of the vanilla inventory with the button
+        if (within >= 25 && step == 1 && mc.screen instanceof InventoryScreen screen) {
+            step = 2;
+            clickToggle(screen, false);
+        }
+        if (name.equals("button_place") && within >= 40 && step >= 2 && step <= 5 && mc.screen instanceof com.extraarmor.client.ExtraArmorScreen screen) {
+            int i = step - 2;
+            step++;
+            int id = screen.getMenu().containerId;
+            // inventory slot 9 + i is menu slot 4 + i; extra set 1 piece i is menu slot 41 + i
+            mc.gameMode.handleInventoryMouseClick(id, 4 + i, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleInventoryMouseClick(id, 41 + i, 0, ClickType.PICKUP, mc.player);
+        }
+        if (name.equals("button_back") && within >= 40 && step == 2 && mc.screen instanceof com.extraarmor.client.ExtraArmorScreen screen) {
+            step = 3;
+            clickToggle(screen, false);
+        }
+        if (name.equals("button_back") && within >= 55 && step == 3) {
+            step = 4;
+            boolean ok = mc.screen instanceof InventoryScreen && mc.player.containerMenu == mc.player.inventoryMenu;
+            LOGGER.info("TOUR CHECK {} client: the button in the Extra Armor screen goes back to the vanilla inventory (got {})",
+                    ok ? "PASS" : "FAIL", mc.screen == null ? "no screen" : mc.screen.getClass().getSimpleName());
+        }
+    }
+
+    private static void buttonCreative(Minecraft mc, int within) throws ReflectiveOperationException {
+        if (within >= 15 && step == 0) {
+            step = 1;
+            CreativeModeInventoryScreen screen = new CreativeModeInventoryScreen(mc.player,
+                    mc.player.connection.enabledFeatures(), mc.options.operatorItemsTab().get());
+            mc.setScreen(screen);
+            Method select = CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab", CreativeModeTab.class);
+            select.setAccessible(true);
+            select.invoke(screen, BuiltInRegistries.CREATIVE_MODE_TAB.getOrThrow(CreativeModeTabs.INVENTORY));
+        }
+        if (within >= 45 && step == 1 && mc.screen instanceof CreativeModeInventoryScreen screen) {
+            step = 2;
+            clickToggle(screen, true);
+        }
+    }
+
+    /** The copied 1.4.0 world: show where the old armor is now (Extra Armor screen or the inventory column). */
+    private static void updateScreen(Minecraft mc, int within) {
+        if (within >= 20 && step == 0) {
+            step = 1;
+            mc.setScreen(new InventoryScreen(mc.player));
+        }
+        if (within >= 35 && step == 1 && com.extraarmor.ExtraArmor.clientButtonMode && mc.screen instanceof InventoryScreen screen) {
+            step = 2;
+            clickToggle(screen, false);
+        }
     }
 
     private static void elytraGlide(Minecraft mc, int within) {

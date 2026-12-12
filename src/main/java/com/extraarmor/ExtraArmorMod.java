@@ -1,6 +1,9 @@
 package com.extraarmor;
 
 import com.extraarmor.network.ExtraArmorSyncPayload;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -28,12 +31,22 @@ public final class ExtraArmorMod {
     public static final Supplier<AttachmentType<ExtraArmorInventory>> EXTRA_ARMOR = ATTACHMENTS.register("extra_armor",
             () -> AttachmentType.serializable(ExtraArmorInventory::new).copyOnDeath().build());
 
+    private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
+
+    /** BUTTON mode: the screen with the extra armor slots, opened from the inventory button. */
+    public static final Supplier<MenuType<ExtraArmorMenu>> MENU = MENUS.register("extra_armor",
+            () -> new MenuType<>(ExtraArmorMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
     public ExtraArmorMod(IEventBus modBus, ModContainer container) {
         ATTACHMENTS.register(modBus);
+        MENUS.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, ExtraArmorConfig.SPEC);
         modBus.addListener(ExtraArmorConfig::onLoad);
         modBus.addListener(ExtraArmorConfig::onReload);
-        if (FMLEnvironment.dist.isClient()) com.extraarmor.client.ExtraArmorConfigScreen.register(container);
+        if (FMLEnvironment.dist.isClient()) com.extraarmor.client.ExtraArmorConfigScreen.register(container, modBus);
         modBus.addListener(ExtraArmorSyncPayload::register);
+        modBus.addListener(com.extraarmor.network.ExtraArmorSettingsPayload::register);
+        modBus.addListener(com.extraarmor.network.ExtraArmorSettingsPayload::registerTask);
+        modBus.addListener(com.extraarmor.network.OpenExtraArmorPayload::register);
     }
 }

@@ -21,6 +21,8 @@ public final class ExtraArmor {
 
     /** Sets the server allows, as last told to this client (see ExtraArmorSyncPayload). */
     public static volatile int clientSets = 1;
+    /** The server's slot location, sent while logging in, before this client's player exists (ExtraArmorSettingsPayload). */
+    public static volatile boolean clientButtonMode = true;
 
     public static ExtraArmorInventory inventory(Player player) {
         return player.getData(ExtraArmorMod.EXTRA_ARMOR);
@@ -29,6 +31,11 @@ public final class ExtraArmor {
     /** How many extra sets this player can use right now. */
     public static int sets(Player player) {
         return player.level().isClientSide() ? clientSets : ExtraArmorConfig.extraSets();
+    }
+
+    /** Whether the extra slots live in their own screen (true) or in the vanilla inventory menu (false). */
+    public static boolean buttonMode(Player player) {
+        return player.level().isClientSide() ? clientButtonMode : ExtraArmorConfig.buttonMode();
     }
 
     public static int index(EquipmentSlot slot) {

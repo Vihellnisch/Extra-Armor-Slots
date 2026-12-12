@@ -11,7 +11,7 @@ Get the latest jar from the **[Releases page](https://github.com/Vihellnisch/Ext
 
 ## What's in it
 
-- **A second armor column** grows out of the inventory's left edge, styled like the vanilla GUI. It's in the creative inventory too, and it hides while the recipe book is open.
+- **Extra armor slots, two ways:** by default the vanilla inventory stays untouched and a small button in the player preview opens an **Extra Armor** screen with the extra columns (Curios-style, best with other inventory mods). Switch `slotLocation` to `INVENTORY` and the columns grow out of the inventory's left edge instead, styled like the vanilla GUI. Both work in the creative inventory too.
 - **Everything stacks:** armor, toughness, knockback resistance, other attributes, Protection, Thorns, Respiration, Frost Walker, Mending and every other armor enchantment. Extra armor wears down and drops on death like normal armor (unless `keepInventory` is on).
 - **What you see:** each slot shows your normal armor; the extra piece shows when the normal slot is empty.
 - **Other mods see it as worn.** Set bonuses and "wear the full set" checks of other mods find pieces in the extra columns, however those mods read armor. Minecraft itself keeps seeing only the normal armor, so nothing counts twice.
@@ -23,6 +23,7 @@ Get the latest jar from the **[Releases page](https://github.com/Vihellnisch/Ext
 
 `config/extraarmor-common.toml`, also editable in-game (Mods > Extra Armor Slots > Config). On a server, the server's values count.
 
+- `slotLocation` (`BUTTON` or `INVENTORY`, default `BUTTON`): where the extra slots are. `BUTTON` keeps the vanilla inventory exactly vanilla; `INVENTORY` puts the columns next to the normal armor. Takes effect the next time you join.
 - `extraArmorSets` (1 to 10, default 1): how many extra sets you can wear. More sets means more columns; if the screen is too narrow they show a page at a time with `<` `>` buttons. Lowering it gives the armor in removed columns back.
 - `raisedCaps` (default true): turn off for vanilla caps (armor 30, toughness 20, at most 80% blocked by armor and 80% by protection).
 

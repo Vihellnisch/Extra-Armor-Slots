@@ -47,6 +47,9 @@ neoForge {
             systemProperty 'extraarmor.tour', 'true'
             systemProperty 'extraarmor.tour.showcase', System.getProperty('tourShowcase', 'false')
             systemProperty 'extraarmor.tour.only', System.getProperty('tourOnly', '')
+            systemProperty 'extraarmor.tour.slotLocation', System.getProperty('tourSlotLocation', 'inventory')
+            systemProperty 'extraarmor.tour.world', System.getProperty('tourWorld', 'extra_armor_test')
+            systemProperty 'extraarmor.tour.sets', System.getProperty('tourSets', '1')
         }
     }
 

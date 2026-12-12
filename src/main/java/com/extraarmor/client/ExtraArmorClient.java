@@ -6,7 +6,11 @@ import com.extraarmor.ExtraArmorSlot;
 import com.extraarmor.mixin.client.SlotAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import com.extraarmor.network.OpenExtraArmorPayload;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -19,6 +23,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ContainerScreenEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,11 +64,42 @@ public final class ExtraArmorClient {
         return layout;
     }
 
+    private static final WidgetSprites TOGGLE_SPRITES = new WidgetSprites(
+            ResourceLocation.fromNamespaceAndPath(ExtraArmorMod.MODID, "button/extra_armor"),
+            ResourceLocation.fromNamespaceAndPath(ExtraArmorMod.MODID, "button/extra_armor_highlighted"));
+    /** BUTTON mode: the button in the player preview that opens (or leaves) the Extra Armor screen. */
+    private static ImageButton toggle;
+
     /** Whether this screen shows the extra columns right now (not while the recipe book covers them). */
     public static boolean showsPanel(Screen screen) {
+        if (screen instanceof ExtraArmorScreen) return true;
+        if (ExtraArmor.clientButtonMode) return false;
         if (screen instanceof InventoryScreen inventory) return !inventory.getRecipeBookComponent().isVisible();
         if (screen instanceof CreativeModeInventoryScreen creative) return creative.isInventoryOpen();
         return false;
+    }
+
+    private static boolean hasToggle(Screen screen) {
+        return ExtraArmor.clientButtonMode && (screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen
+                || screen instanceof ExtraArmorScreen);
+    }
+
+    /** Bottom-left corner inside the player preview box (away from where Curios puts its button). */
+    private static void placeToggle(AbstractContainerScreen<?> screen) {
+        boolean creative = screen instanceof CreativeModeInventoryScreen;
+        toggle.setX(screen.getGuiLeft() + (creative ? 74 : 27));
+        toggle.setY(screen.getGuiTop() + (creative ? 37 : 65));
+        toggle.visible = !(screen instanceof CreativeModeInventoryScreen c) || c.isInventoryOpen();
+    }
+
+    private static void pressToggle(Screen screen) {
+        Minecraft mc = Minecraft.getInstance();
+        if (screen instanceof ExtraArmorScreen) {
+            mc.player.closeContainer();
+            mc.setScreen(new InventoryScreen(mc.player));
+        } else {
+            PacketDistributor.sendToServer(OpenExtraArmorPayload.INSTANCE);
+        }
     }
 
     /** Whether the mouse is over the part of the panel outside the inventory's own rectangle. */
@@ -83,8 +119,16 @@ public final class ExtraArmorClient {
     @SubscribeEvent
     public static void onScreenInit(ScreenEvent.Init.Post event) {
         buttons.clear();
+        toggle = null;
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen)) return;
-        if (!(screen instanceof InventoryScreen) && !(screen instanceof CreativeModeInventoryScreen)) return;
+        if (!(screen instanceof InventoryScreen) && !(screen instanceof CreativeModeInventoryScreen) && !(screen instanceof ExtraArmorScreen)) return;
+        if (hasToggle(screen)) {
+            toggle = new ImageButton(0, 0, 12, 12, TOGGLE_SPRITES, b -> pressToggle(screen));
+            toggle.setTooltip(Tooltip.create(Component.translatable(screen instanceof ExtraArmorScreen
+                    ? "button.extraarmor.back" : "button.extraarmor.open")));
+            placeToggle(screen);
+            event.addListener(toggle);
+        }
         layout = computeLayout(screen.getGuiLeft());
         int y = screen.getGuiTop() + HEIGHT + 2;
         Button back = Button.builder(Component.literal("<"), b -> turn(screen, -1)).bounds(screen.getGuiLeft() - 26, y, 12, 12).build();
@@ -109,6 +153,7 @@ public final class ExtraArmorClient {
         layout = computeLayout(container.getGuiLeft());
         boolean paging = showsPanel(screen) && layout.pages() > 1;
         for (Button button : buttons) button.visible = paging;
+        if (toggle != null) placeToggle(container);
         placeSlots(container);
     }
 

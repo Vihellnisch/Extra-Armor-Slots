@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Appends the extra armor slots to the player's inventory menu (menu slots 46 onwards, after the
+ * In INVENTORY mode, appends the extra armor slots to the player's inventory menu (menu slots 46 onwards, after the
  * offhand, so every vanilla slot index stays the same). There are always slots for the maximum number
  * of sets, so client and server menus match whatever the config says; switched-off sets just stay
  * hidden and refuse items. Also teaches shift-click about them.
@@ -33,6 +33,7 @@ public abstract class InventoryMenuMixin extends AbstractContainerMenu {
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void extraarmor$addSlots(Inventory inventory, boolean active, Player owner, CallbackInfo ci) {
+        if (ExtraArmor.buttonMode(owner)) return; // the slots live in ExtraArmorMenu instead
         for (int i = 0; i < ExtraArmor.COUNT; i++) {
             addSlot(new ExtraArmorSlot(owner, i));
         }
@@ -44,7 +45,7 @@ public abstract class InventoryMenuMixin extends AbstractContainerMenu {
      */
     @Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
     private void extraarmor$quickMove(Player player, int index, CallbackInfoReturnable<ItemStack> cir) {
-        if (index < 0 || index >= slots.size()) return;
+        if (index < 0 || index >= slots.size() || slots.size() <= EXTRA_START) return; // BUTTON mode: vanilla menu
         Slot slot = slots.get(index);
         if (!slot.hasItem()) return;
         ItemStack stack = slot.getItem();

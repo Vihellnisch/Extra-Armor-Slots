@@ -70,6 +70,34 @@ def preview(base, panel, path, scale=4):
     full.resize((full.width * scale, full.height * scale), Image.NEAREST).save(path)
 
 
+CHESTPLATE = ["XX....XX",
+              "XXX..XXX",
+              "XXXXXXXX",
+              ".XXXXXX.",
+              ".XXXXXX.",
+              ".XXXXXX.",
+              ".XXXXXX.",
+              ".XXXXXX."]
+
+
+def button(highlighted):
+    """12x12 inventory button: vanilla small-button bevel with a little diamond chestplate."""
+    img = Image.new('RGBA', (12, 12), K)
+    o = img.load()
+    face, light, dark = ((218, 218, 255, 255), Wh, (100, 100, 140, 255)) if highlighted else (G, Wh, D)
+    for y in range(1, 11):
+        for x in range(1, 11):
+            o[x, y] = light if (x == 1 or y == 1) else dark if (x == 10 or y == 10) else face
+    edge, fill = (25, 90, 85, 255), (74, 237, 217, 255)
+    for y, row in enumerate(CHESTPLATE):
+        for x, c in enumerate(row):
+            if c == 'X':
+                inner = all(0 <= y + dy < 8 and 0 <= x + dx < 8 and CHESTPLATE[y + dy][x + dx] == 'X'
+                            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                o[2 + x, 2 + y] = fill if inner else edge
+    return img
+
+
 if __name__ == '__main__':
     inv = Image.open(sys.argv[1]).convert('RGBA')
     creative = Image.open(sys.argv[2]).convert('RGBA')
@@ -81,6 +109,8 @@ if __name__ == '__main__':
     sheet.alpha_composite(pieces[1], (7, 0))
     sheet.alpha_composite(pieces[2], (25, 0))
     sheet.save(out_dir + '/extra_armor_panel.png')
+    button(False).save(out_dir + '/extra_armor.png')
+    button(True).save(out_dir + '/extra_armor_highlighted.png')
     preview(inv.crop((0, 0, 176, 166)), assemble(pieces, 1), out_dir + '/preview_survival.png')
     preview(inv.crop((0, 0, 176, 166)), assemble(pieces, 3), out_dir + '/preview_survival_3.png')
     preview(creative.crop((0, 0, 195, 136)), assemble(pieces, 1), out_dir + '/preview_creative.png')

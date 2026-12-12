@@ -35,7 +35,7 @@ import java.lang.reflect.Method;
  */
 @EventBusSubscriber(modid = ExtraArmorMod.MODID, value = Dist.CLIENT)
 public final class ExtraArmorTourClient {
-    private static final String WORLD = "extra_armor_test";
+    private static final String WORLD = System.getProperty("extraarmor.tour.world", "extra_armor_test");
     private static boolean opened;
     private static int shot = -1, screenFor = -1;
 
@@ -46,6 +46,11 @@ public final class ExtraArmorTourClient {
         Minecraft mc = Minecraft.getInstance();
         mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(0.0D);
         mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+        // the mode the server reads when we join (slot location is fixed per join)
+        com.extraarmor.ExtraArmorConfig.SLOT_LOCATION.set("button".equals(System.getProperty("extraarmor.tour.slotLocation"))
+                ? com.extraarmor.ExtraArmorConfig.SlotLocation.BUTTON : com.extraarmor.ExtraArmorConfig.SlotLocation.INVENTORY);
+        com.extraarmor.ExtraArmorConfig.EXTRA_SETS.set(Integer.getInteger("extraarmor.tour.sets", 1));
+        com.extraarmor.ExtraArmorCaps.applyAttributeCaps();
         if (ExtraArmorTour.SHOWCASE && !mc.getWindow().isFullscreen()) mc.getWindow().toggleFullScreen();
         if (mc.getLevelSource().levelExists(WORLD)) {
             mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.setScreen(new TitleScreen()));
@@ -79,7 +84,8 @@ public final class ExtraArmorTourClient {
             openScreen(mc, name);
         }
         ExtraArmorTourFlows.tick(mc, name, within);
-        boolean flowScreen = name.equals("creative_place") || name.equals("survival_place");
+        boolean flowScreen = name.equals("creative_place") || name.equals("survival_place") || name.startsWith("button_")
+                || name.startsWith("update_check");
         if (!screenStop && !flowScreen && mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen)) mc.setScreen(null);
         if (name.equals("mod_set_bonus") && within == 60) {
             try {

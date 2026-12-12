@@ -271,6 +271,83 @@ public final class ExtraArmorTour {
             ExtraArmor.inventory(p).setStackInSlot(1, new ItemStack(Items.ELYTRA));
             look(p);
         }));
+        // BUTTON mode (run with -DtourSlotLocation=button): the vanilla inventory stays vanilla
+        s.add(new Stop("button_inventory", (p, l) -> {
+            check("button mode: vanilla inventory menu keeps its 46 slots", p.inventoryMenu.slots.size() == 46, p.inventoryMenu.slots.size());
+            p.getInventory().clearContent();
+            wear(p, l, "diamond", "netherite");
+            dressInventory(p);
+            look(p);
+            p.setGameMode(GameType.SURVIVAL);
+        }));
+        s.add(new Stop("button_open", (p, l) -> {
+            look(p);
+            p.setGameMode(GameType.SURVIVAL);
+            later(60, () -> check("clicking the inventory button opens the Extra Armor menu on the server",
+                    p.containerMenu instanceof com.extraarmor.ExtraArmorMenu, p.containerMenu.getClass().getSimpleName()));
+        }));
+        s.add(new Stop("button_place", (p, l) -> {
+            p.getInventory().clearContent();
+            wear(p, l, "diamond", null);
+            for (int i = 0; i < 4; i++) p.getInventory().setItem(9 + i, helldivers(ExtraArmor.SLOTS[i]));
+            look(p);
+            p.setGameMode(GameType.SURVIVAL);
+            later(75, () -> {
+                checkExtraHelldivers(p, "clicks in the Extra Armor screen");
+                check("Orbital Strike (server) sees the set placed in the Extra Armor screen", orbitalFullSet(p), "");
+                // shift-click in the Extra Armor menu: armor goes to the normal slot first, then the extra set
+                com.extraarmor.ExtraArmorMenu menu = new com.extraarmor.ExtraArmorMenu(99, p.getInventory());
+                ExtraArmor.inventory(p).setStackInSlot(0, ItemStack.EMPTY);
+                p.getInventory().setItem(13, new ItemStack(Items.NETHERITE_HELMET));
+                menu.quickMoveStack(p, 4 + 4); // inventory slot 13 = menu slot 8
+                check("shift-click in the Extra Armor screen: helmet with the normal one worn -> extra slot",
+                        ExtraArmor.inventory(p).getStackInSlot(0).is(Items.NETHERITE_HELMET), ExtraArmor.inventory(p).getStackInSlot(0));
+                menu.quickMoveStack(p, 41);
+                check("shift-click out of the extra slot -> inventory", ExtraArmor.inventory(p).getStackInSlot(0).isEmpty(), ExtraArmor.inventory(p).getStackInSlot(0));
+            });
+        }));
+        s.add(new Stop("button_back", (p, l) -> {
+            look(p);
+            p.setGameMode(GameType.SURVIVAL);
+            p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new com.extraarmor.ExtraArmorMenu(id, inv),
+                    net.minecraft.network.chat.Component.literal("Extra Armor")));
+            later(70, () -> check("server is back on the vanilla inventory menu", p.containerMenu == p.inventoryMenu,
+                    p.containerMenu.getClass().getSimpleName()));
+        }));
+        s.add(new Stop("button_creative", (p, l) -> {
+            wear(p, l, "diamond", "netherite");
+            look(p);
+            later(70, () -> check("the button in the creative inventory opens the Extra Armor menu",
+                    p.containerMenu instanceof com.extraarmor.ExtraArmorMenu, p.containerMenu.getClass().getSimpleName()));
+        }));
+        // update test (run with -DtourWorld=update_world -DtourSets=3 -DtourOnly=update_check): the world 1.4.0 saved
+        s.add(new Stop("update_check", (p, l) -> {
+            p.setGameMode(GameType.SURVIVAL);
+            later(10, () -> {
+                ExtraArmorInventory inv = ExtraArmor.inventory(p);
+                String[] want = {"netherite_helmet", "netherite_chestplate", "netherite_leggings", "netherite_boots",
+                        "iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots",
+                        "golden_helmet", "golden_chestplate", "golden_leggings", "golden_boots"};
+                boolean all = true;
+                for (int i = 0; i < want.length; i++) {
+                    all &= net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(inv.getStackInSlot(i).getItem()).getPath().equals(want[i]);
+                }
+                check("update: all 12 extra pieces saved by 1.4.0 are still there", all,
+                        java.util.stream.IntStream.range(0, 12).mapToObj(inv::getStackInSlot).toList());
+                check("update: enchantments kept (Respiration III helmet, Protection IV boots x2)",
+                        inv.getStackInSlot(0).getEnchantmentLevel(ench(l, Enchantments.RESPIRATION)) == 3
+                                && inv.getStackInSlot(3).getEnchantmentLevel(ench(l, Enchantments.PROTECTION)) == 4
+                                && inv.getStackInSlot(11).getEnchantmentLevel(ench(l, Enchantments.PROTECTION)) == 4, "");
+                check("update: normal diamond armor still worn", p.getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE), p.getItemBySlot(EquipmentSlot.CHEST));
+                double armor = p.getAttributeValue(Attributes.ARMOR), tough = p.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+                float prot = EnchantmentHelper.getDamageProtection(l, p, l.damageSources().cactus());
+                double oxygen = p.getAttributeValue(Attributes.OXYGEN_BONUS);
+                check("update: same numbers as 1.4.0 (armor 66, toughness 20, protection 8, oxygen 3)",
+                        armor == 66.0D && tough == 20.0D && prot == 8.0F && oxygen == 3.0D,
+                        "armor " + armor + " toughness " + tough + " protection " + prot + " oxygen " + oxygen);
+                LOGGER.info("TOUR update mode: button={} inventory menu slots={}", com.extraarmor.ExtraArmorConfig.buttonMode(), p.inventoryMenu.slots.size());
+            });
+        }));
         s.add(new Stop("shift_click", (p, l) -> {
             wear(p, l, "diamond", null);
             p.getInventory().clearContent();
@@ -415,6 +492,9 @@ public final class ExtraArmorTour {
             });
         }));
         String only = System.getProperty("extraarmor.tour.only", "");
+        // button stops need -DtourSlotLocation=button, update_check needs the copied 1.4.0 world: never in a normal run
+        if (!"button".equals(System.getProperty("extraarmor.tour.slotLocation"))) s.removeIf(stop -> stop.name().startsWith("button_"));
+        if (!only.startsWith("update")) s.removeIf(stop -> stop.name().startsWith("update_"));
         if (!only.isEmpty()) s.removeIf(stop -> !stop.name().startsWith(only));
         if (SHOWCASE) {
             List<String> keep = List.of("inventory_screen", "three_sets_screen", "ten_sets_screen", "creative_screen", "extra_only_front",
