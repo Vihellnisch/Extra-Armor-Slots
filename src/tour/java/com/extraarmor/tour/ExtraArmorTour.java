@@ -314,6 +314,20 @@ public final class ExtraArmorTour {
             later(70, () -> check("server is back on the vanilla inventory menu", p.containerMenu == p.inventoryMenu,
                     p.containerMenu.getClass().getSimpleName()));
         }));
+        s.add(new Stop("button_moved", (p, l) -> {
+            look(p);
+            p.setGameMode(GameType.SURVIVAL);
+            later(60, () -> check("the button moved to TOP_MIDDLE still opens the Extra Armor menu",
+                    p.containerMenu instanceof com.extraarmor.ExtraArmorMenu, p.containerMenu.getClass().getSimpleName()));
+        }));
+        s.add(new Stop("button_key", (p, l) -> {
+            look(p);
+            p.setGameMode(GameType.SURVIVAL);
+            later(35, () -> check("the Open Extra Armor key opens the Extra Armor menu from the world",
+                    p.containerMenu instanceof com.extraarmor.ExtraArmorMenu, p.containerMenu.getClass().getSimpleName()));
+            later(70, () -> check("...and pressing it again goes back (server on the vanilla menu)",
+                    p.containerMenu == p.inventoryMenu, p.containerMenu.getClass().getSimpleName()));
+        }));
         s.add(new Stop("button_creative", (p, l) -> {
             wear(p, l, "diamond", "netherite");
             look(p);

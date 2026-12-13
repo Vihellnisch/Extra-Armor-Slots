@@ -8,5 +8,15 @@
   "extraarmor.configuration.slotLocation.tooltip": "BUTTON: the vanilla inventory stays untouched and a button in it opens the extra armor slots (best with other inventory mods). INVENTORY: the extra columns sit next to the normal armor. Takes effect the next time you join.",
   "container.extraarmor.extra_armor": "Extra Armor",
   "button.extraarmor.open": "Extra armor slots",
-  "button.extraarmor.back": "Back to inventory"
+  "button.extraarmor.back": "Back to inventory",
+  "key.categories.extraarmor": "Extra Armor Slots",
+  "key.extraarmor.open": "Open extra armor slots",
+  "extraarmor.configuration.showButton": "Show inventory button",
+  "extraarmor.configuration.showButton.tooltip": "Show the Extra Armor button in the inventory. The key binding works either way.",
+  "extraarmor.configuration.buttonPosition": "Button position",
+  "extraarmor.configuration.buttonPosition.tooltip": "Where the Extra Armor button sits in the player preview box of the inventory.",
+  "extraarmor.configuration.buttonOffsetX": "Button offset X",
+  "extraarmor.configuration.buttonOffsetX.tooltip": "Extra pixels to move the button right (negative: left).",
+  "extraarmor.configuration.buttonOffsetY": "Button offset Y",
+  "extraarmor.configuration.buttonOffsetY.tooltip": "Extra pixels to move the button down (negative: up)."
 }

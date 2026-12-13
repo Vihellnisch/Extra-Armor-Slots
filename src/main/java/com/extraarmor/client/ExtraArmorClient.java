@@ -4,6 +4,7 @@ import com.extraarmor.ExtraArmor;
 import com.extraarmor.ExtraArmorMod;
 import com.extraarmor.ExtraArmorSlot;
 import com.extraarmor.mixin.client.SlotAccessor;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import com.extraarmor.network.OpenExtraArmorPayload;
@@ -22,7 +23,10 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ContainerScreenEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import org.lwjgl.glfw.GLFW;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
@@ -84,12 +88,52 @@ public final class ExtraArmorClient {
                 || screen instanceof ExtraArmorScreen);
     }
 
-    /** Bottom-left corner inside the player preview box (away from where Curios puts its button). */
+    /**
+     * Inside the player preview box at the spot picked in extraarmor-client.toml (bottom-left by default,
+     * away from where Curios puts its button), plus the fine-tune offsets.
+     */
     private static void placeToggle(AbstractContainerScreen<?> screen) {
         boolean creative = screen instanceof CreativeModeInventoryScreen;
-        toggle.setX(screen.getGuiLeft() + (creative ? 74 : 27));
-        toggle.setY(screen.getGuiTop() + (creative ? 37 : 65));
-        toggle.visible = !(screen instanceof CreativeModeInventoryScreen c) || c.isInventoryOpen();
+        // preview box inner area: survival / Extra Armor screen x 27..74, y 9..77; creative x 74..104, y 7..48
+        int left = creative ? 74 : 27, right = creative ? 93 : 63, top = creative ? 7 : 9, bottom = creative ? 37 : 65;
+        ExtraArmorClientConfig.ButtonPosition pos = ExtraArmorClientConfig.position();
+        int x = switch (pos) {
+            case BOTTOM_LEFT, TOP_LEFT -> left;
+            case BOTTOM_MIDDLE, TOP_MIDDLE -> (left + right) / 2;
+            default -> right;
+        };
+        int y = pos.name().startsWith("TOP") ? top : bottom;
+        toggle.setX(screen.getGuiLeft() + x + ExtraArmorClientConfig.offsetX());
+        toggle.setY(screen.getGuiTop() + y + ExtraArmorClientConfig.offsetY());
+        toggle.visible = ExtraArmorClientConfig.showButton() && (!(screen instanceof CreativeModeInventoryScreen c) || c.isInventoryOpen());
+    }
+
+    /** The Open Extra Armor key: opens it from the world or the inventory, and goes back from the Extra Armor screen. */
+    public static final KeyMapping OPEN_KEY = new KeyMapping("key.extraarmor.open", GLFW.GLFW_KEY_UNKNOWN, "key.categories.extraarmor");
+
+    public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(OPEN_KEY);
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        while (OPEN_KEY.consumeClick()) {
+            if (mc.player == null || mc.screen != null) continue;
+            if (ExtraArmor.clientButtonMode) PacketDistributor.sendToServer(OpenExtraArmorPayload.INSTANCE);
+            else mc.setScreen(new InventoryScreen(mc.player)); // INVENTORY mode: the columns are in the inventory
+        }
+    }
+
+    @SubscribeEvent
+    public static void onScreenKey(ScreenEvent.KeyPressed.Pre event) {
+        if (!ExtraArmor.clientButtonMode || OPEN_KEY.isUnbound() || !OPEN_KEY.matches(event.getKeyCode(), event.getScanCode())) return;
+        Screen screen = event.getScreen();
+        if (screen instanceof CreativeModeInventoryScreen creative && !creative.isInventoryOpen()) return; // typing in the search box
+        if (screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen || screen instanceof ExtraArmorScreen) {
+            pressToggle(screen);
+            event.setCanceled(true);
+        }
     }
 
     private static void pressToggle(Screen screen) {

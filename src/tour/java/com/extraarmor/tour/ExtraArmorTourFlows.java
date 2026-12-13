@@ -42,6 +42,8 @@ final class ExtraArmorTourFlows {
                 case "elytra_glide", "elytra_glide_back" -> elytraGlide(mc, within);
                 case "button_inventory", "button_open", "button_place", "button_back" -> buttonFlow(mc, name, within);
                 case "button_creative" -> buttonCreative(mc, within);
+                case "button_moved" -> buttonMoved(mc, within);
+                case "button_key" -> buttonKey(mc, within);
                 case "update_check" -> updateScreen(mc, within);
                 case "ten_sets_screen" -> {
                     if (!ExtraArmorTour.SHOWCASE) nextPage(mc, within);
@@ -172,6 +174,51 @@ final class ExtraArmorTourFlows {
             boolean ok = mc.screen instanceof InventoryScreen && mc.player.containerMenu == mc.player.inventoryMenu;
             LOGGER.info("TOUR CHECK {} client: the button in the Extra Armor screen goes back to the vanilla inventory (got {})",
                     ok ? "PASS" : "FAIL", mc.screen == null ? "no screen" : mc.screen.getClass().getSimpleName());
+        }
+    }
+
+    /** buttonPosition = TOP_MIDDLE in extraarmor-client.toml: the button is clicked at its new spot. */
+    private static void buttonMoved(Minecraft mc, int within) {
+        if (within >= 15 && step == 0) {
+            step = 1;
+            com.extraarmor.client.ExtraArmorClientConfig.BUTTON_POSITION.set(com.extraarmor.client.ExtraArmorClientConfig.ButtonPosition.TOP_MIDDLE);
+            mc.setScreen(new InventoryScreen(mc.player));
+        }
+        if (within >= 25 && step == 1 && mc.screen instanceof InventoryScreen screen) {
+            step = 2;
+            screen.mouseClicked(screen.getGuiLeft() + 51, screen.getGuiTop() + 15, 0); // top middle of the player preview
+        }
+        if (within >= 70 && step == 2) {
+            step = 3;
+            com.extraarmor.client.ExtraArmorClientConfig.BUTTON_POSITION.set(com.extraarmor.client.ExtraArmorClientConfig.ButtonPosition.BOTTOM_LEFT);
+        }
+    }
+
+    /** The Open Extra Armor key, bound to K and pressed through the real keyboard handler. */
+    private static void buttonKey(Minecraft mc, int within) {
+        long window = mc.getWindow().getWindow();
+        if (within >= 15 && step == 0) {
+            step = 1;
+            mc.setScreen(null);
+            com.extraarmor.client.ExtraArmorClient.OPEN_KEY.setKey(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_K));
+            net.minecraft.client.KeyMapping.resetMapping();
+        }
+        if (within >= 20 && step == 1) {
+            step = 2;
+            mc.keyboardHandler.keyPress(window, GLFW.GLFW_KEY_K, 0, GLFW.GLFW_PRESS, 0);
+            mc.keyboardHandler.keyPress(window, GLFW.GLFW_KEY_K, 0, GLFW.GLFW_RELEASE, 0);
+        }
+        if (within >= 40 && step == 2 && mc.screen instanceof com.extraarmor.client.ExtraArmorScreen) {
+            step = 3;
+            mc.keyboardHandler.keyPress(window, GLFW.GLFW_KEY_K, 0, GLFW.GLFW_PRESS, 0);
+            mc.keyboardHandler.keyPress(window, GLFW.GLFW_KEY_K, 0, GLFW.GLFW_RELEASE, 0);
+        }
+        if (within >= 55 && step == 3) {
+            step = 4;
+            LOGGER.info("TOUR CHECK {} client: pressing the key again in the Extra Armor screen goes back to the inventory (got {})",
+                    mc.screen instanceof InventoryScreen ? "PASS" : "FAIL", mc.screen == null ? "no screen" : mc.screen.getClass().getSimpleName());
+            com.extraarmor.client.ExtraArmorClient.OPEN_KEY.setKey(com.mojang.blaze3d.platform.InputConstants.UNKNOWN);
+            net.minecraft.client.KeyMapping.resetMapping();
         }
     }
 

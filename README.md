@@ -27,6 +27,8 @@ Get the latest jar from the **[Releases page](https://github.com/Vihellnisch/Ext
 - `extraArmorSets` (1 to 10, default 1): how many extra sets you can wear. More sets means more columns; if the screen is too narrow they show a page at a time with `<` `>` buttons. Lowering it gives the armor in removed columns back.
 - `raisedCaps` (default true): turn off for vanilla caps (armor 30, toughness 20, at most 80% blocked by armor and 80% by protection).
 
+Each player's own button settings are in `config/extraarmor-client.toml`: `buttonPosition` (`BOTTOM_LEFT`, `BOTTOM_MIDDLE`, `BOTTOM_RIGHT`, `TOP_LEFT`, `TOP_MIDDLE`, `TOP_RIGHT`), `buttonOffsetX` / `buttonOffsetY` to fine-tune it, and `showButton`. There's also an **Open extra armor slots** key binding (unbound by default, set it in Controls), handy when another mod's button covers ours.
+
 ## Building
 
 ```
