@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.api.distmarker.Dist;
@@ -139,8 +140,11 @@ public final class ExtraArmorClient {
     private static void pressToggle(Screen screen) {
         Minecraft mc = Minecraft.getInstance();
         if (screen instanceof ExtraArmorScreen) {
-            mc.player.closeContainer();
+            // Not closeContainer(): that drops to the world for a moment, which grabs and recenters the mouse.
+            // Close the menu on the server and switch screens directly so the cursor stays where it was.
+            mc.player.connection.send(new ServerboundContainerClosePacket(mc.player.containerMenu.containerId));
             mc.setScreen(new InventoryScreen(mc.player));
+            mc.player.containerMenu = mc.player.inventoryMenu;
         } else {
             PacketDistributor.sendToServer(OpenExtraArmorPayload.INSTANCE);
         }

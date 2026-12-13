@@ -139,6 +139,21 @@ final class ExtraArmorTourFlows {
                 after.first() + 1, after.first() + after.count(), before + 1, after.page() + 1);
     }
 
+    private static double cursorX, cursorY;
+
+    private static void setMouse(Minecraft mc, double x, double y) {
+        try {
+            java.lang.reflect.Field fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+            java.lang.reflect.Field fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+            fx.setAccessible(true);
+            fy.setAccessible(true);
+            fx.setDouble(mc.mouseHandler, x);
+            fy.setDouble(mc.mouseHandler, y);
+        } catch (ReflectiveOperationException e) {
+            LOGGER.error("TOUR could not move the mouse", e);
+        }
+    }
+
     /** Clicks the Extra Armor button at its spot in the player preview, like a player would. */
     private static void clickToggle(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen, boolean creative) {
         screen.mouseClicked(screen.getGuiLeft() + (creative ? 80 : 33), screen.getGuiTop() + (creative ? 43 : 71), 0);
@@ -167,6 +182,12 @@ final class ExtraArmorTourFlows {
         }
         if (name.equals("button_back") && within >= 40 && step == 2 && mc.screen instanceof com.extraarmor.client.ExtraArmorScreen screen) {
             step = 3;
+            // put the real cursor on the button, like a player clicking it
+            double scale = mc.getWindow().getGuiScale();
+            cursorX = (screen.getGuiLeft() + 33) * scale;
+            cursorY = (screen.getGuiTop() + 71) * scale;
+            GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), cursorX, cursorY);
+            setMouse(mc, cursorX, cursorY);
             clickToggle(screen, false);
         }
         if (name.equals("button_back") && within >= 55 && step == 3) {
@@ -174,6 +195,12 @@ final class ExtraArmorTourFlows {
             boolean ok = mc.screen instanceof InventoryScreen && mc.player.containerMenu == mc.player.inventoryMenu;
             LOGGER.info("TOUR CHECK {} client: the button in the Extra Armor screen goes back to the vanilla inventory (got {})",
                     ok ? "PASS" : "FAIL", mc.screen == null ? "no screen" : mc.screen.getClass().getSimpleName());
+            double[] gx = new double[1], gy = new double[1];
+            GLFW.glfwGetCursorPos(mc.getWindow().getWindow(), gx, gy);
+            boolean kept = Math.abs(mc.mouseHandler.xpos() - cursorX) < 1 && Math.abs(mc.mouseHandler.ypos() - cursorY) < 1;
+            LOGGER.info("TOUR CHECK {} client: going back keeps the cursor where it was (on the button {},{}; now {},{}; window {},{}; centre {},{})",
+                    kept ? "PASS" : "FAIL", cursorX, cursorY, mc.mouseHandler.xpos(), mc.mouseHandler.ypos(), gx[0], gy[0],
+                    mc.getWindow().getScreenWidth() / 2, mc.getWindow().getScreenHeight() / 2);
         }
     }
 
