@@ -42,6 +42,9 @@ final class ExtraArmorTourFlows {
                 case "elytra_glide", "elytra_glide_back" -> elytraGlide(mc, within);
                 case "button_inventory", "button_open", "button_place", "button_back" -> buttonFlow(mc, name, within);
                 case "button_creative" -> buttonCreative(mc, within);
+                case "bugrepro_survival" -> reproSurvival(mc, within);
+                case "bugrepro_creative" -> reproCreative(mc, within);
+                case "bugrepro_tabs" -> reproTabs(mc, within);
                 case "button_moved" -> buttonMoved(mc, within);
                 case "button_key" -> buttonKey(mc, within);
                 case "update_check" -> updateScreen(mc, within);
@@ -247,6 +250,100 @@ final class ExtraArmorTourFlows {
             com.extraarmor.client.ExtraArmorClient.OPEN_KEY.setKey(com.mojang.blaze3d.platform.InputConstants.UNKNOWN);
             net.minecraft.client.KeyMapping.resetMapping();
         }
+    }
+
+    /** Survival inventory: pick the normal helmet up (menu slot 5) and put it in inventory slot 9. */
+    private static void reproSurvival(Minecraft mc, int within) {
+        if (within >= 15 && step == 0) {
+            step = 1;
+            mc.setScreen(new InventoryScreen(mc.player));
+        }
+        if (within >= 30 && step == 1 && mc.screen instanceof InventoryScreen screen) {
+            step = 2;
+            mc.gameMode.handleInventoryMouseClick(screen.getMenu().containerId, 5, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleInventoryMouseClick(screen.getMenu().containerId, 9, 0, ClickType.PICKUP, mc.player);
+        }
+    }
+
+    /** Creative inventory tab: the same two clicks through the creative screen. */
+    private static void reproCreative(Minecraft mc, int within) throws ReflectiveOperationException {
+        if (within >= 15 && step == 0) {
+            step = 1;
+            openCreativeInventoryTab(mc);
+        }
+        if (within >= 30 && (step == 1 || step == 2) && mc.screen instanceof CreativeModeInventoryScreen screen) {
+            Method click = CreativeModeInventoryScreen.class.getDeclaredMethod("slotClicked", Slot.class, int.class, int.class, ClickType.class);
+            click.setAccessible(true);
+            int inventoryIndex = step == 1 ? 39 : 9; // worn helmet, then (next tick) inventory slot 9
+            step++;
+            {
+                Slot target = null;
+                for (Slot slot : screen.getMenu().slots) {
+                    // creative wraps the player's slots; a wrapper reports the wrapped slot's inventory index
+                    if (slot.getContainerSlot() == inventoryIndex && slot.container instanceof net.minecraft.world.entity.player.Inventory) target = slot;
+                }
+                LOGGER.info("TOUR flow creative click inventory slot {} -> {}", inventoryIndex, target == null ? "not found" : target.getClass().getSimpleName());
+                click.invoke(screen, target, -1, 0, ClickType.PICKUP);
+            }
+        }
+    }
+
+    /**
+     * Creative, opened the way E does (InventoryScreen that turns into the creative screen): the button must
+     * show on the inventory tab and hide on other tabs, also after reopening on the remembered inventory tab.
+     */
+    private static void reproTabs(Minecraft mc, int within) throws ReflectiveOperationException {
+        if (within >= 15 && step == 0) {
+            step = 1;
+            mc.setScreen(new InventoryScreen(mc.player));
+        }
+        if (within >= 22 && step == 1 && mc.screen instanceof CreativeModeInventoryScreen screen) {
+            step = 2;
+            selectTab(screen, CreativeModeTabs.INVENTORY);
+        }
+        if (within >= 30 && step == 2 && mc.screen instanceof CreativeModeInventoryScreen screen) {
+            step = 3;
+            logButton(screen, true, "first open, inventory tab");
+            mc.setScreen(null);
+        }
+        if (within >= 36 && step == 3) {
+            step = 4;
+            mc.setScreen(new InventoryScreen(mc.player)); // reopens on the remembered inventory tab
+        }
+        if (within >= 44 && step == 4 && mc.screen instanceof CreativeModeInventoryScreen screen) {
+            step = 5;
+            logButton(screen, true, "reopened on the inventory tab");
+            selectTab(screen, CreativeModeTabs.BUILDING_BLOCKS);
+        }
+        if (within >= 60 && step == 5 && mc.screen instanceof CreativeModeInventoryScreen screen) {
+            step = 6;
+            logButton(screen, false, "then switched to Building Blocks");
+        }
+    }
+
+    private static void selectTab(CreativeModeInventoryScreen screen, net.minecraft.resources.ResourceKey<CreativeModeTab> tab)
+            throws ReflectiveOperationException {
+        Method select = CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab", CreativeModeTab.class);
+        select.setAccessible(true);
+        select.invoke(screen, BuiltInRegistries.CREATIVE_MODE_TAB.getOrThrow(tab));
+    }
+
+    private static void logButton(CreativeModeInventoryScreen screen, boolean shouldShow, String when) {
+        boolean shown = false;
+        for (var child : screen.children()) {
+            if (child instanceof net.minecraft.client.gui.components.ImageButton b && b.visible) shown = true;
+        }
+        LOGGER.info("TOUR CHECK {} client: creative, {}: Extra Armor button {} (visible={})", shown == shouldShow ? "PASS" : "FAIL",
+                when, shouldShow ? "shows" : "hides", shown);
+    }
+
+    private static void openCreativeInventoryTab(Minecraft mc) throws ReflectiveOperationException {
+        CreativeModeInventoryScreen screen = new CreativeModeInventoryScreen(mc.player,
+                mc.player.connection.enabledFeatures(), mc.options.operatorItemsTab().get());
+        mc.setScreen(screen);
+        Method select = CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab", CreativeModeTab.class);
+        select.setAccessible(true);
+        select.invoke(screen, BuiltInRegistries.CREATIVE_MODE_TAB.getOrThrow(CreativeModeTabs.INVENTORY));
     }
 
     private static void buttonCreative(Minecraft mc, int within) throws ReflectiveOperationException {

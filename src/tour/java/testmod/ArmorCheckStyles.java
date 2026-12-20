@@ -40,5 +40,10 @@ public final class ArmorCheckStyles {
         player.getInventory().add(player.getItemBySlot(EquipmentSlot.HEAD));
     }
 
+    /** A mod that empties the head slot (say, a validator that clears armor it doesn't allow). */
+    public static void clearHead(Player player) {
+        player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+    }
+
     private ArmorCheckStyles() {}
 }

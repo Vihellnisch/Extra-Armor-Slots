@@ -93,7 +93,7 @@ public final class ExtraArmorClient {
      * Inside the player preview box at the spot picked in extraarmor-client.toml (bottom-left by default,
      * away from where Curios puts its button), plus the fine-tune offsets.
      */
-    private static void placeToggle(AbstractContainerScreen<?> screen) {
+    private static void placeToggle(AbstractContainerScreen<?> screen, ImageButton toggle) {
         boolean creative = screen instanceof CreativeModeInventoryScreen;
         // preview box inner area: survival / Extra Armor screen x 27..74, y 9..77; creative x 74..104, y 7..48
         int left = creative ? 74 : 27, right = creative ? 93 : 63, top = creative ? 7 : 9, bottom = creative ? 37 : 65;
@@ -166,6 +166,9 @@ public final class ExtraArmorClient {
 
     @SubscribeEvent
     public static void onScreenInit(ScreenEvent.Init.Post event) {
+        // In creative, InventoryScreen.init() swaps itself for the creative screen, whose Init.Post fires first;
+        // the stale InventoryScreen's Init.Post comes after and must not take over the button.
+        if (event.getScreen() != Minecraft.getInstance().screen) return;
         buttons.clear();
         toggle = null;
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen)) return;
@@ -174,7 +177,7 @@ public final class ExtraArmorClient {
             toggle = new ImageButton(0, 0, 12, 12, TOGGLE_SPRITES, b -> pressToggle(screen));
             toggle.setTooltip(Tooltip.create(Component.translatable(screen instanceof ExtraArmorScreen
                     ? "button.extraarmor.back" : "button.extraarmor.open")));
-            placeToggle(screen);
+            placeToggle(screen, toggle);
             event.addListener(toggle);
         }
         layout = computeLayout(screen.getGuiLeft());
@@ -193,7 +196,7 @@ public final class ExtraArmorClient {
         layout = computeLayout(screen.getGuiLeft());
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(receiveCanceled = true)
     public static void onScreenRender(ScreenEvent.Render.Pre event) {
         Screen screen = event.getScreen();
         ExtraArmorSlot.hiddenOnClient = screen instanceof InventoryScreen && !showsPanel(screen);
@@ -201,7 +204,7 @@ public final class ExtraArmorClient {
         layout = computeLayout(container.getGuiLeft());
         boolean paging = showsPanel(screen) && layout.pages() > 1;
         for (Button button : buttons) button.visible = paging;
-        if (toggle != null) placeToggle(container);
+        if (toggle != null) placeToggle(container, toggle);
         placeSlots(container);
     }
 
@@ -224,6 +227,9 @@ public final class ExtraArmorClient {
     @SubscribeEvent
     public static void onBackground(ContainerScreenEvent.Render.Background event) {
         AbstractContainerScreen<?> screen = event.getContainerScreen();
+        // Spot and visibility every frame (hidden on other creative tabs). This event comes from the screen's
+        // own render and can't be cancelled, unlike ScreenEvent.Render.Pre, which some mods cancel.
+        if (toggle != null) placeToggle(screen, toggle);
         if (!showsPanel(screen)) return;
         GuiGraphics g = event.getGuiGraphics();
         int left = screen.getGuiLeft(), top = screen.getGuiTop();

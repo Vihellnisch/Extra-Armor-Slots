@@ -35,6 +35,7 @@ public final class ExtraArmorEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             ExtraArmorInventory inv = ExtraArmor.inventory(player);
             returnDisabledSets(player, inv);
+            settleClears(player, inv);
             dropDuplicates(player, inv);
             applyChanges(player, inv);
             syncChanges(player, inv);
@@ -62,6 +63,30 @@ public final class ExtraArmorEvents {
             if (!player.getInventory().add(stack)) player.drop(stack, false);
         }
     }
+
+    /**
+     * Another mod emptied an armor slot that showed it an extra piece (ExtraArmorList.set). If a copy of the
+     * piece showed up in the inventory or on the cursor, the mod moved it out: let it go. Otherwise the
+     * mod only cleared the slot, and the extra armor stays (that used to wipe every extra set of that slot).
+     */
+    private static void settleClears(ServerPlayer player, ExtraArmorInventory inv) {
+        for (int i = 0; i < ExtraArmor.COUNT; i++) {
+            ExtraArmorInventory.Cleared cleared = inv.cleared[i];
+            if (cleared == null) continue;
+            inv.cleared[i] = null;
+            ItemStack now = inv.getStackInSlot(i);
+            if (!ItemStack.matches(now, cleared.piece())) continue;
+            if (ExtraArmorInventory.countHeld(player, now) > cleared.countBefore()) {
+                inv.setStackInSlot(i, ItemStack.EMPTY);
+            } else if (LOGGED_CLEARS.add(cleared.by())) {
+                LOGGER.warn("Extra Armor Slots: {} tried to empty an armor slot that showed it extra armor ({}); the extra armor was kept",
+                        cleared.by(), now);
+            }
+        }
+    }
+
+    private static final java.util.Set<String> LOGGED_CLEARS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
     /**
      * Other mods may move a worn piece they got from the extra column without telling it (read it, then

@@ -3,6 +3,7 @@ package com.extraarmor;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
@@ -19,6 +20,27 @@ public final class ExtraArmorInventory extends ItemStackHandler {
     final ItemStack[] synced = empty();
     /** Send everything next tick even if nothing changed (new object, so true after login/respawn). */
     boolean forceSync = true;
+    /** Extra pieces another mod tried to clear this tick, with how many such pieces the player had then (never saved). */
+    final Cleared[] cleared = new Cleared[ExtraArmor.COUNT];
+
+    record Cleared(ItemStack piece, int countBefore, String by) {
+    }
+
+    /** Another mod wrote EMPTY to the armor slot showing this extra piece; decided next server tick. */
+    void markCleared(int slot, Player player, String by) {
+        if (player.level().isClientSide() || cleared[slot] != null) return;
+        ItemStack piece = getStackInSlot(slot);
+        if (!piece.isEmpty()) cleared[slot] = new Cleared(piece.copy(), countHeld(player, piece), by);
+    }
+
+    /** Copies of this piece in the player's inventory, offhand and on the cursor. */
+    static int countHeld(Player player, ItemStack piece) {
+        int count = 0;
+        for (ItemStack stack : player.getInventory().items) if (ItemStack.isSameItemSameComponents(stack, piece)) count += stack.getCount();
+        if (ItemStack.isSameItemSameComponents(player.getOffhandItem(), piece)) count += player.getOffhandItem().getCount();
+        if (ItemStack.isSameItemSameComponents(player.containerMenu.getCarried(), piece)) count += player.containerMenu.getCarried().getCount();
+        return count;
+    }
     /** The number of sets the clients were last told about. */
     int syncedSets = -1;
 

@@ -48,6 +48,13 @@ public final class ExtraArmorList extends NonNullList<ItemStack> {
         ExtraArmorInventory extra = ExtraArmor.inventory(inventory.player);
         int slot = ExtraArmor.index(set, BY_INDEX[index]);
         ItemStack old = extra.getStackInSlot(slot);
+        if (stack.isEmpty()) {
+            // Another mod emptied the slot it sees. Never delete extra armor for that: some mods clear armor
+            // slots every tick, which would wipe one extra set after another. The server checks next tick
+            // whether the piece really moved (into the inventory or onto the cursor) and only then lets it go.
+            extra.markCleared(slot, inventory.player, ExtraArmorView.lastAskerName());
+            return old;
+        }
         extra.setStackInSlot(slot, stack);
         return old;
     }

@@ -66,10 +66,18 @@ public final class ExtraArmorView {
         return normal.isEmpty() ? firstWorn : -1;
     }
 
+    /** Class and method of the last other-mod code that was given the extra view on this thread (for logs). */
+    private static final ThreadLocal<String> LAST_ASKER = ThreadLocal.withInitial(() -> "?");
+
+    static String lastAskerName() {
+        return LAST_ASKER.get();
+    }
+
     private static Asker asker() {
         Optional<StackWalker.StackFrame> frame = WALKER.walk(frames -> frames.dropWhile(ExtraArmorView::isPlumbing).findFirst());
         if (frame.isEmpty()) return null;
         Class<?> cls = frame.get().getDeclaringClass();
+        LAST_ASKER.set(cls.getName() + "." + frame.get().getMethodName());
         String name = cls.getName();
         for (String prefix : OWN_CODE) {
             if (name.startsWith(prefix)) {

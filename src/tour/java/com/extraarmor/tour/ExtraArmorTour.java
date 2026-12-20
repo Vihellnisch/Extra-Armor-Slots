@@ -171,12 +171,14 @@ public final class ExtraArmorTour {
             p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
             p.getInventory().clearContent();
             testmod.ArmorCheckStyles.unequipHelmet(p);
-            check("another mod unequipping takes the extra helmet off", inv.getStackInSlot(0).isEmpty(), inv.getStackInSlot(0));
-            check("...into the inventory, exactly once", p.getInventory().countItem(Items.NETHERITE_HELMET) == 1, p.getInventory().countItem(Items.NETHERITE_HELMET));
-            p.getInventory().clearContent();
-            inv.setStackInSlot(0, new ItemStack(Items.NETHERITE_HELMET));
-            testmod.ArmorCheckStyles.sloppyMoveHelmet(p);
-            later(3, () -> {
+            later(2, () -> { // the server settles another mod's "empty this slot" on its next tick
+                check("another mod unequipping takes the extra helmet off", inv.getStackInSlot(0).isEmpty(), inv.getStackInSlot(0));
+                check("...into the inventory, exactly once", p.getInventory().countItem(Items.NETHERITE_HELMET) == 1, p.getInventory().countItem(Items.NETHERITE_HELMET));
+                p.getInventory().clearContent();
+                inv.setStackInSlot(0, new ItemStack(Items.NETHERITE_HELMET));
+                testmod.ArmorCheckStyles.sloppyMoveHelmet(p);
+            });
+            later(5, () -> {
                 int total = p.getInventory().countItem(Items.NETHERITE_HELMET) + inv.getStackInSlot(0).getCount();
                 check("a sloppy move can not duplicate the extra helmet", total == 1, total);
                 p.getInventory().clearContent();
@@ -327,6 +329,31 @@ public final class ExtraArmorTour {
                     p.containerMenu instanceof com.extraarmor.ExtraArmorMenu, p.containerMenu.getClass().getSimpleName()));
             later(70, () -> check("...and pressing it again goes back (server on the vanilla menu)",
                     p.containerMenu == p.inventoryMenu, p.containerMenu.getClass().getSimpleName()));
+        }));
+        // fan reports (run with -DtourOnly=bugrepro -DtourSlotLocation=button)
+        s.add(new Stop("bugrepro_survival", (p, l) -> bugReproSetup(p, l, GameType.SURVIVAL)));
+        s.add(new Stop("bugrepro_creative", (p, l) -> bugReproSetup(p, l, GameType.CREATIVE)));
+        s.add(new Stop("bugrepro_clearing_mod", (p, l) -> {
+            // a mod that empties the head slot every tick: with the normal helmet off it sees the extra helmets
+            sets(3);
+            p.getInventory().clearContent();
+            ExtraArmorInventory inv = ExtraArmor.inventory(p);
+            for (int i = 0; i < ExtraArmor.COUNT; i++) inv.setStackInSlot(i, ItemStack.EMPTY);
+            inv.setStackInSlot(ExtraArmor.index(0, EquipmentSlot.HEAD), new ItemStack(Items.NETHERITE_HELMET));
+            inv.setStackInSlot(ExtraArmor.index(1, EquipmentSlot.HEAD), new ItemStack(Items.IRON_HELMET));
+            inv.setStackInSlot(ExtraArmor.index(2, EquipmentSlot.HEAD), new ItemStack(Items.GOLDEN_HELMET));
+            look(p);
+            for (int t = 5; t < 45; t++) later(t, () -> testmod.ArmorCheckStyles.clearHead(p));
+            later(50, () -> {
+                boolean kept = inv.getStackInSlot(0).is(Items.NETHERITE_HELMET) && inv.getStackInSlot(4).is(Items.IRON_HELMET)
+                        && inv.getStackInSlot(8).is(Items.GOLDEN_HELMET);
+                check("a mod emptying the head slot every tick can't wipe the 3 extra helmets", kept,
+                        List.of(inv.getStackInSlot(0), inv.getStackInSlot(4), inv.getStackInSlot(8)));
+            });
+        }));
+        s.add(new Stop("bugrepro_tabs", (p, l) -> {
+            look(p);
+            p.setGameMode(GameType.CREATIVE);
         }));
         s.add(new Stop("button_creative", (p, l) -> {
             wear(p, l, "diamond", "netherite");
@@ -550,6 +577,36 @@ public final class ExtraArmorTour {
         p.getInventory().setItem(22, new ItemStack(Items.EXPERIENCE_BOTTLE, 16));
         p.getInventory().setItem(30, new ItemStack(Items.COBBLESTONE, 64));
         p.getInventory().selected = 0;
+    }
+
+    /**
+     * 3 extra helmets + a normal helmet; the client takes the normal helmet off with real clicks.
+     * The extra helmets must all still be there afterwards (and while the normal slot stays empty).
+     */
+    private static void bugReproSetup(ServerPlayer p, ServerLevel l, GameType mode) {
+        sets(3);
+        p.getInventory().clearContent();
+        p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        ExtraArmorInventory inv = ExtraArmor.inventory(p);
+        for (int i = 0; i < ExtraArmor.COUNT; i++) inv.setStackInSlot(i, ItemStack.EMPTY);
+        inv.setStackInSlot(ExtraArmor.index(0, EquipmentSlot.HEAD), new ItemStack(Items.NETHERITE_HELMET));
+        inv.setStackInSlot(ExtraArmor.index(1, EquipmentSlot.HEAD), new ItemStack(Items.IRON_HELMET));
+        inv.setStackInSlot(ExtraArmor.index(2, EquipmentSlot.HEAD), new ItemStack(Items.GOLDEN_HELMET));
+        look(p);
+        p.setGameMode(mode);
+        for (int t : new int[]{20, 45, 70, 95}) {
+            later(t, () -> LOGGER.info("TOUR repro {} +{}: normal head={} extra heads={} / {} / {} inventory has diamond helmet={}", mode, t,
+                    p.getItemBySlot(EquipmentSlot.HEAD), inv.getStackInSlot(0), inv.getStackInSlot(4), inv.getStackInSlot(8),
+                    p.getInventory().contains(new ItemStack(Items.DIAMOND_HELMET))));
+        }
+        later(95, () -> {
+            boolean kept = inv.getStackInSlot(0).is(Items.NETHERITE_HELMET) && inv.getStackInSlot(4).is(Items.IRON_HELMET)
+                    && inv.getStackInSlot(8).is(Items.GOLDEN_HELMET);
+            check(mode + ": taking the normal helmet off keeps all 3 extra helmets", kept, "");
+            // (the creative click script doesn't move items yet, so this part is only checked in survival)
+            if (mode == GameType.SURVIVAL) check(mode + ": ...and the normal helmet went to the inventory", p.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+                    && p.getInventory().items.stream().anyMatch(st -> st.is(Items.DIAMOND_HELMET)), p.getItemBySlot(EquipmentSlot.HEAD));
+        });
     }
 
     /** Changes the configured number of extra sets the way a config edit would. */

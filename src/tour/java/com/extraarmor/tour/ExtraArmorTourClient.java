@@ -85,7 +85,7 @@ public final class ExtraArmorTourClient {
         }
         ExtraArmorTourFlows.tick(mc, name, within);
         boolean flowScreen = name.equals("creative_place") || name.equals("survival_place") || name.startsWith("button_")
-                || name.startsWith("update_check");
+                || name.startsWith("update_check") || name.startsWith("bugrepro_");
         if (!screenStop && !flowScreen && mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen)) mc.setScreen(null);
         if (name.equals("mod_set_bonus") && within == 60) {
             try {
