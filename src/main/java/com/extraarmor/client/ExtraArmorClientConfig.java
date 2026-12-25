@@ -28,7 +28,16 @@ public final class ExtraArmorClientConfig {
             .comment("Extra pixels to move the button down (negative: up), on top of buttonPosition.")
             .defineInRange("buttonOffsetY", 0, -200, 200);
 
+    public static final ModConfigSpec.BooleanValue SHOW_ALL_ARMOR = BUILDER
+            .comment("false: normal armor hides the extra armor in the same slot. true: every worn set is drawn (bulky modded armor can overlap).",
+                    "Only changes what you see on players, not what others see.")
+            .define("showAllArmor", false);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
+
+    public static boolean showAllArmor() {
+        return SPEC.isLoaded() && SHOW_ALL_ARMOR.get();
+    }
 
     static boolean showButton() {
         return !SPEC.isLoaded() || SHOW_BUTTON.get();

@@ -64,9 +64,14 @@ public final class ExtraArmor {
         return prefer(entity, slot, ItemStack.EMPTY, s -> !s.isEmpty());
     }
 
+    /** Client: whether a cosmetic armor mod shows its own piece in this slot (or hides it) right now. */
+    public static boolean swapped(LivingEntity entity, EquipmentSlot slot) {
+        return entity instanceof Player player && player.getInventory().armor instanceof ExtraArmorList list && list.swapped(slot);
+    }
+
     /** What renders in a slot: the normal armor if there is any, otherwise the first extra piece. */
     public static ItemStack visible(LivingEntity entity, EquipmentSlot slot, ItemStack worn) {
-        return worn.isEmpty() ? first(entity, slot) : worn;
+        return worn.isEmpty() && !swapped(entity, slot) ? first(entity, slot) : worn;
     }
 
     /**

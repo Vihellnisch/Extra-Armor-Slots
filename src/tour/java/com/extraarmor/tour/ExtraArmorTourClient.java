@@ -77,6 +77,7 @@ public final class ExtraArmorTourClient {
         boolean screenStop = name.endsWith("_screen");
         mc.options.hideGui = ExtraArmorTour.SHOWCASE || !screenStop; // screens still draw with F1 on
         if (ExtraArmorTour.SHOWCASE) mc.getToasts().clear();
+        if (name.equals("looks_cos_first_person")) mc.options.hideGui = false; // F1 also skips drawing the hand
         mc.options.setCameraType(name.endsWith("_front") ? CameraType.THIRD_PERSON_FRONT
                 : name.endsWith("_back") ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON);
         if (screenStop && within >= 30 && screenFor != stop) {

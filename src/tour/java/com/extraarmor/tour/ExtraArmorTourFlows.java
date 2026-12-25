@@ -41,6 +41,14 @@ final class ExtraArmorTourFlows {
                 case "stratagem_keys" -> stratagemKeys(mc, within);
                 case "elytra_glide", "elytra_glide_back" -> elytraGlide(mc, within);
                 case "button_inventory", "button_open", "button_place", "button_back" -> buttonFlow(mc, name, within);
+                case "looks_cos_hidden_front" -> looks(mc, within, true, null, "minecraft:diamond", "minecraft:netherite");
+                case "looks_cos_pieces_front" -> looks(mc, within, false, "minecraft:golden", null, "minecraft:netherite");
+                case "looks_cos_first_person" -> looks(mc, within, true, null, "minecraft:diamond", "minecraft:netherite");
+                case "looks_meka_extra_front" -> looks(mc, within, false, null, "minecraft:diamond", "mekanism:mekasuit");
+                case "looks_meka_normal_front" -> looks(mc, within, false, null, "mekanism:mekasuit", "minecraft:netherite");
+                case "looks_all_meka_extra_front" -> looks(mc, within, false, null, "minecraft:diamond", "mekanism:mekasuit");
+                case "looks_all_meka_normal_front" -> looks(mc, within, false, null, "mekanism:mekasuit", "minecraft:netherite");
+                case "looks_all_cos_hidden_front" -> looks(mc, within, true, null, "minecraft:diamond", "mekanism:mekasuit");
                 case "button_creative" -> buttonCreative(mc, within);
                 case "bugrepro_survival" -> reproSurvival(mc, within);
                 case "bugrepro_creative" -> reproCreative(mc, within);
@@ -344,6 +352,39 @@ final class ExtraArmorTourFlows {
         Method select = CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab", CreativeModeTab.class);
         select.setAccessible(true);
         select.invoke(screen, BuiltInRegistries.CREATIVE_MODE_TAB.getOrThrow(CreativeModeTabs.INVENTORY));
+    }
+
+    /**
+     * Cosmetic Armor Reworked state for the local player (hide everything / cosmetic pieces), then, after a
+     * second of rendering, what this client thinks is worn: rendering must not move real armor around.
+     */
+    private static void looks(Minecraft mc, int within, boolean hide, String cosmetic, String normal, String extra) throws ReflectiveOperationException {
+        if (within >= 15 && step == 0) {
+            step = 1;
+            com.extraarmor.client.ExtraArmorClientConfig.SHOW_ALL_ARMOR.set(stop.startsWith("looks_all"));
+            Object manager = Class.forName("lain.mods.cos.impl.ModObjects").getField("invMan").get(null);
+            Object cos = manager.getClass().getMethod("getCosArmorInventoryClient", java.util.UUID.class).invoke(manager, mc.player.getUUID());
+            for (int i = 0; i < 4; i++) {
+                cos.getClass().getMethod("setSkinArmor", int.class, boolean.class).invoke(cos, i, hide);
+                cos.getClass().getMethod("setItem", int.class, net.minecraft.world.item.ItemStack.class).invoke(cos, i, ExtraArmorTour.looksPiece(cosmetic, 3 - i));
+            }
+        }
+        if (within >= 45 && step == 1) {
+            step = 2;
+            var list = (com.extraarmor.ExtraArmorList) mc.player.getInventory().armor;
+            boolean firstPerson = stop.endsWith("first_person"); // that mod leaves the normal slots swapped between hand frames
+            boolean ok = true;
+            StringBuilder got = new StringBuilder();
+            for (int i = 0; i < 4; i++) {
+                var normalNow = list.normal(3 - i);
+                var extraNow = com.extraarmor.ExtraArmor.inventory(mc.player).getStackInSlot(i);
+                if (!firstPerson) ok &= normalNow.is(ExtraArmorTour.looksPiece(normal, i).getItem());
+                ok &= extraNow.is(ExtraArmorTour.looksPiece(extra, i).getItem());
+                got.append(normalNow.getItem()).append(" + ").append(extraNow.getItem()).append("; ");
+            }
+            LOGGER.info("TOUR CHECK {} client: {}: drawing the player leaves both armor sets where they are (normal + extra: {})",
+                    ok ? "PASS" : "FAIL", stop, got);
+        }
     }
 
     private static void buttonCreative(Minecraft mc, int within) throws ReflectiveOperationException {

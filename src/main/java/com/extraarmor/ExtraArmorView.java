@@ -55,15 +55,38 @@ public final class ExtraArmorView {
     static int chooseSet(Player player, EquipmentSlot slot, ItemStack normal) {
         Asker asker = asker();
         if (asker == null) return -1;
-        if (ownedBy(normal, asker.module())) return -1;
-        int firstWorn = -1;
-        for (int set = 0; set < ExtraArmor.sets(player); set++) {
-            ItemStack extra = ExtraArmor.get(player, slot, set);
-            if (extra.isEmpty()) continue;
-            if (ownedBy(extra, asker.module())) return set;
-            if (firstWorn < 0) firstWorn = set;
+        if (drawing && player.level().isClientSide()) {
+            if (ExtraArmor.swapped(player, slot)) return -1; // a cosmetic mod decides this slot's look
+            if (!showAll) return normal.isEmpty() ? firstWorn(player, slot) : -1; // same look rule as ExtraArmor.visible
         }
-        return normal.isEmpty() ? firstWorn : -1;
+        if (ownedBy(normal, asker.module())) return -1;
+        for (int set = 0; set < ExtraArmor.sets(player); set++) {
+            if (ownedBy(ExtraArmor.get(player, slot, set), asker.module())) return set;
+        }
+        return normal.isEmpty() ? firstWorn(player, slot) : -1;
+    }
+
+    /** Client: a player is being drawn right now, and whether every armor set is drawn (render thread only). */
+    private static boolean drawing, showAll;
+
+    public static void startDrawing(boolean showAllArmor) {
+        drawing = true;
+        showAll = showAllArmor;
+    }
+
+    public static void stopDrawing() {
+        drawing = false;
+    }
+
+    private static int firstWorn(Player player, EquipmentSlot slot) {
+        for (int set = 0; set < ExtraArmor.sets(player); set++) {
+            if (!ExtraArmor.get(player, slot, set).isEmpty()) return set;
+        }
+        return -1;
+    }
+
+    static boolean askedByOtherMod() {
+        return asker() != null;
     }
 
     /** Class and method of the last other-mod code that was given the extra view on this thread (for logs). */

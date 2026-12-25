@@ -2,7 +2,9 @@ package com.extraarmor.client;
 
 import com.extraarmor.ExtraArmor;
 import com.extraarmor.ExtraArmorMod;
+import com.extraarmor.ExtraArmorList;
 import com.extraarmor.ExtraArmorSlot;
+import com.extraarmor.ExtraArmorView;
 import com.extraarmor.mixin.client.SlotAccessor;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -21,11 +23,13 @@ import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ContainerScreenEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import org.lwjgl.glfw.GLFW;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -114,6 +118,23 @@ public final class ExtraArmorClient {
 
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(OPEN_KEY);
+    }
+
+    /** While a player is drawn, other mods' armor layers follow the same look rule as vanilla's (ExtraArmorView). */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onPlayerDrawStart(RenderPlayerEvent.Pre event) {
+        ExtraArmorView.startDrawing(ExtraArmorClientConfig.showAllArmor());
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void onPlayerDrawCanceled(RenderPlayerEvent.Pre event) {
+        if (event.isCanceled()) ExtraArmorView.stopDrawing();
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onPlayerDrawEnd(RenderPlayerEvent.Post event) {
+        ExtraArmorView.stopDrawing();
+        if (event.getEntity().getInventory().armor instanceof ExtraArmorList list) list.endSwaps();
     }
 
     @SubscribeEvent

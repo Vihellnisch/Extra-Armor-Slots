@@ -43,8 +43,9 @@ public final class ExtraArmorTour {
     static final boolean ENABLED = Boolean.getBoolean("extraarmor.tour");
     static final boolean SHOWCASE = Boolean.getBoolean("extraarmor.tour.showcase");
     static final int FIRST_STOP = 60;
-    static final int STOP_LENGTH = 100;
-    static final int SHOT_AT = 85;
+    private static final boolean SHORT = System.getProperty("extraarmor.tour.only", "").startsWith("looks"); // still scenes
+    static final int STOP_LENGTH = SHORT ? 60 : 100;
+    static final int SHOT_AT = SHORT ? 50 : 85;
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final BlockPos C = new BlockPos(3000, 150, 3000);
 
@@ -351,6 +352,15 @@ public final class ExtraArmorTour {
                         List.of(inv.getStackInSlot(0), inv.getStackInSlot(4), inv.getStackInSlot(8)));
             });
         }));
+        // looks with other armor mods: needs Mekanism + Cosmetic Armor Reworked in run-tour/mods (-DtourOnly=looks)
+        s.add(new Stop("looks_cos_hidden_front", (p, l) -> looksSetup(p, "minecraft:diamond", "minecraft:netherite")));
+        s.add(new Stop("looks_cos_pieces_front", (p, l) -> looksSetup(p, null, "minecraft:netherite")));
+        s.add(new Stop("looks_cos_first_person", (p, l) -> looksSetup(p, "minecraft:diamond", "minecraft:netherite")));
+        s.add(new Stop("looks_meka_extra_front", (p, l) -> looksSetup(p, "minecraft:diamond", "mekanism:mekasuit")));
+        s.add(new Stop("looks_meka_normal_front", (p, l) -> looksSetup(p, "mekanism:mekasuit", "minecraft:netherite")));
+        s.add(new Stop("looks_all_meka_extra_front", (p, l) -> looksSetup(p, "minecraft:diamond", "mekanism:mekasuit")));
+        s.add(new Stop("looks_all_meka_normal_front", (p, l) -> looksSetup(p, "mekanism:mekasuit", "minecraft:netherite")));
+        s.add(new Stop("looks_all_cos_hidden_front", (p, l) -> looksSetup(p, "minecraft:diamond", "mekanism:mekasuit")));
         s.add(new Stop("bugrepro_tabs", (p, l) -> {
             look(p);
             p.setGameMode(GameType.CREATIVE);
@@ -533,10 +543,11 @@ public final class ExtraArmorTour {
             });
         }));
         String only = System.getProperty("extraarmor.tour.only", "");
+        if (!only.startsWith("looks")) s.removeIf(stop -> stop.name().startsWith("looks_"));
         // button stops need -DtourSlotLocation=button, update_check needs the copied 1.4.0 world: never in a normal run
         if (!"button".equals(System.getProperty("extraarmor.tour.slotLocation"))) s.removeIf(stop -> stop.name().startsWith("button_"));
         if (!only.startsWith("update")) s.removeIf(stop -> stop.name().startsWith("update_"));
-        if (!only.isEmpty()) s.removeIf(stop -> !stop.name().startsWith(only));
+        if (!only.isEmpty()) s.removeIf(stop -> java.util.Arrays.stream(only.split(",")).noneMatch(stop.name()::startsWith));
         if (SHOWCASE) {
             List<String> keep = List.of("inventory_screen", "three_sets_screen", "ten_sets_screen", "creative_screen", "extra_only_front",
                     "both_front", "mixed_front", "elytra_wings_back");
@@ -607,6 +618,27 @@ public final class ExtraArmorTour {
             if (mode == GameType.SURVIVAL) check(mode + ": ...and the normal helmet went to the inventory", p.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
                     && p.getInventory().items.stream().anyMatch(st -> st.is(Items.DIAMOND_HELMET)), p.getItemBySlot(EquipmentSlot.HEAD));
         });
+    }
+
+    private static void looksSetup(ServerPlayer p, String normal, String extra) {
+        sets(1);
+        p.getInventory().clearContent();
+        ExtraArmorInventory inv = ExtraArmor.inventory(p);
+        for (int i = 0; i < ExtraArmor.COUNT; i++) inv.setStackInSlot(i, ItemStack.EMPTY);
+        for (int i = 0; i < 4; i++) {
+            p.setItemSlot(ExtraArmor.SLOTS[i], looksPiece(normal, i));
+            inv.setStackInSlot(i, looksPiece(extra, i));
+        }
+        look(p);
+    }
+
+    static ItemStack looksPiece(String set, int i) {
+        if (set == null) return ItemStack.EMPTY;
+        String[] names = set.startsWith("mekanism:") ? new String[]{"helmet", "bodyarmor", "pants", "boots"}
+                : new String[]{"helmet", "chestplate", "leggings", "boots"};
+        Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(set + "_" + names[i]));
+        if (item == Items.AIR) throw new IllegalStateException("missing " + set + "_" + names[i]);
+        return new ItemStack(item);
     }
 
     /** Changes the configured number of extra sets the way a config edit would. */

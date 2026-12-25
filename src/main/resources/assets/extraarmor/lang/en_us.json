@@ -18,5 +18,7 @@
   "extraarmor.configuration.buttonOffsetX": "Button offset X",
   "extraarmor.configuration.buttonOffsetX.tooltip": "Extra pixels to move the button right (negative: left).",
   "extraarmor.configuration.buttonOffsetY": "Button offset Y",
-  "extraarmor.configuration.buttonOffsetY.tooltip": "Extra pixels to move the button down (negative: up)."
+  "extraarmor.configuration.buttonOffsetY.tooltip": "Extra pixels to move the button down (negative: up).",
+  "extraarmor.configuration.showAllArmor": "Show all armor sets",
+  "extraarmor.configuration.showAllArmor.tooltip": "Off: normal armor hides the extra armor in the same slot. On: every worn set is drawn (bulky modded armor can overlap). Only changes what you see."
 }

@@ -17,6 +17,7 @@ public abstract class ElytraLayerMixin {
     @ModifyExpressionValue(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;getItemBySlot(Lnet/minecraft/world/entity/EquipmentSlot;)Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack extraarmor$showExtraArmor(ItemStack worn, @Local(argsOnly = true) LivingEntity entity) {
+        if (ExtraArmor.swapped(entity, EquipmentSlot.CHEST)) return worn;
         return ExtraArmor.prefer(entity, EquipmentSlot.CHEST, worn, s -> s.getItem() instanceof net.minecraft.world.item.ElytraItem);
     }
 }
